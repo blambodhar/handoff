@@ -218,6 +218,8 @@ if (ROVO) {
   await caption('Also in Rovo: “Catch me up on PAY-1”');
   await page.getByRole('button', { name: /Ask Rovo/ }).first().click();
   await sleep(3000);
+  const newChat = page.getByRole('button', { name: 'New chat' }).first();
+  if (await newChat.isEnabled().catch(() => false)) { await newChat.click().catch(() => {}); await sleep(1500); }
   const changeAgent = page.getByRole('button', { name: /Change agent/ }).first();
   if (!(await changeAgent.getAttribute('aria-label') || '').includes('Handoff')) {
     await changeAgent.click();
@@ -233,16 +235,20 @@ if (ROVO) {
   await sleep(600);
   await page.keyboard.press('Enter');
   await hold('rovo', s);
+  await sleep(2500); // show "Invoking tool: Get handoff brief"
   mark('cut:start');
-  await page.getByText(/Decisions made/).last().waitFor({ timeout: 120000 }).catch(() => console.log('Rovo answer not detected'));
+  const answered = await page.getByText(/Where it stands/).last().waitFor({ timeout: 150000 }).then(() => true, () => false);
+  console.log('Rovo answer detected:', answered);
   await sleep(1500);
   mark('cut:end');
   mark('rovo2');
   s = Date.now();
   await caption('The Handoff agent answers with the same sourced brief');
-  await wheel(600, 25, 1700, 650);
-  await sleep(1500);
-  await wheel(600, 25, 1700, 650);
+  await sleep(3000);
+  await wheel(500, 30, 1700, 650);
+  await sleep(2500);
+  await wheel(500, 30, 1700, 650);
+  await sleep(2500);
   await hold('rovo2', s);
 }
 

@@ -8,6 +8,8 @@ Handoff does that the moment the assignment happens and puts a brief, with sourc
 
 Built on Atlassian Forge for Codegeist 2026.
 
+**Demo video:** https://youtu.be/63ZHYT01E60
+
 ## What it does
 
 - **Assignment trigger** (`avi:jira:assigned:issue`): prepares the brief as soon as the issue changes hands.
