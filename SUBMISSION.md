@@ -1,0 +1,95 @@
+# Handoff — Devpost submission draft
+
+**Tagline (max ~200 chars):** When a Jira issue changes hands, Handoff briefs the new owner instantly: what was decided, what's still open, and who to ask — with links to every source.
+
+**Category:** Apps for Software Teams
+**Bonus prizes to opt into:** Best Rovo Agent
+
+---
+
+## Inspiration
+
+Work changes hands all the time: someone goes on leave, on-call rotates, priorities shift. The new owner inherits
+an issue with 40 comments, three linked tickets and a Confluence design page, and spends the first hour
+reconstructing what everyone else already knows. Decisions get re-litigated, and questions that were already
+answered get asked again.
+
+The knowledge exists. It just isn't in front of the right person at the moment they need it, which is the
+moment the issue lands on their plate.
+
+## What it does
+
+Handoff watches for one moment: **reassignment**. When an issue changes hands, it:
+
+1. **Collects the full context**: description, every comment, status and owner history, linked issues, and the
+   Confluence pages that are linked from or mention the issue.
+2. **Writes a structured brief** with Forge LLM: a TL;DR, where things stand, **decisions made**, **open
+   questions**, **who to ask** (and why), and suggested next steps. **Every point links to its source**: the
+   exact comment, linked issue or Confluence page.
+3. **Tells the new owner**: it posts a comment that @mentions them with the TL;DR and the open questions, so the
+   brief arrives through their normal Jira notifications.
+4. **Shows the full brief in an issue panel**, with a Refresh button.
+5. **Answers in Rovo**: the Handoff agent responds to "Catch me up on PAY-1" or "Who should I ask about this?"
+
+Unlike a summary of comments, Handoff separates *decided* from *still open*, reads across Jira and
+Confluence, cites sources, and acts at the moment of handoff instead of waiting to be asked.
+
+## How we built it
+
+- **Forge** app, UI Kit frontend, Node.js 22 runtime. **No external servers and no egress**: the app is
+  eligible for **Runs on Atlassian**.
+- **Trigger**: `avi:jira:assigned:issue`. Unassignment is ignored, so a good brief is never overwritten.
+- **Context collection** (deterministic, no AI): Jira REST for the issue, comments, changelog, issue links and
+  remote links; Confluence CQL search for pages that mention the issue key, plus page IDs found in links and
+  comments; Confluence v2 API for page bodies.
+- **Forge LLM** (Claude) turns the context into strict JSON with source ids, which the UI maps to clickable links.
+  A sanitizer strips any stray ids from the prose.
+- **Fallback**: if the LLM is unavailable, a rule-based brief (decision keywords, recent questions, most active
+  people) is built from the same context, so the panel never breaks.
+- **Forge KVS** stores the latest brief per issue, so the panel loads instantly and Rovo reuses fresh briefs.
+- **Rovo agent** with a `GET` action that returns the brief as markdown with source links.
+
+## Challenges we ran into
+
+- **Making the AI trustworthy**: a summary isn't useful if you can't check it. We made the model return
+  structured JSON where every claim carries source ids, and render those as links.
+- **Staying inside Forge limits**: trigger and resolver functions have a 25-second limit, so context collection
+  is capped (comments, pages and characters per page) and the whole brief completes in about 10 seconds.
+- **Not reading our own notes**: Handoff's comments are excluded from later briefs, so it doesn't summarize itself.
+
+## Accomplishments that we're proud of
+
+- A brief lands **about 10 seconds** after reassignment, with no action from anyone.
+- It finds decisions that live **outside the issue**, for example in a Confluence decisions log.
+- It degrades gracefully: there is always a brief, with or without AI.
+
+## What we learned
+
+The most valuable AI feature here wasn't summarizing: it was **timing** and **structure**. A brief delivered at
+the moment of handoff, split into decided / open / who-to-ask with sources, is far more useful than a summary
+someone has to remember to request.
+
+## What's next for Handoff
+
+- Pull requests and build status from Bitbucket into the brief.
+- Briefs for JSM shift handovers and incident commanders.
+- "Since you were away": a brief of what changed on your issues while you were out.
+- Team-level settings: which projects get automatic comments, and brief length.
+
+## Built with
+
+Atlassian Forge · Forge LLM · Rovo agents · Jira Cloud REST API · Confluence Cloud REST API · Forge KVS · UI Kit · Node.js · JavaScript
+
+---
+
+## Testing instructions for judges
+
+1. Install Handoff with the install link into **Jira and Confluence** on your test site.
+2. Open any Jira issue with some discussion (ideally with a linked Confluence page that mentions the issue key).
+3. Click the **apps icon** next to the issue title → **Handoff brief** → **Catch me up**. A brief appears in about
+   10 seconds.
+4. **Reassign the issue** to yourself or a colleague. Within about 15 seconds, a Handoff comment @mentioning the
+   new owner appears in the activity feed, and the panel shows "prepared on reassignment".
+5. In **Rovo chat**, select the **Handoff** agent and ask: "Catch me up on <ISSUE-KEY>".
+
+Optional: `scripts/seed.mjs` in the repo creates the demo project used in the video.
