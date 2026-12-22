@@ -1,0 +1,77 @@
+modules:
+  trigger:
+    - key: handoff-on-assign
+      function: onAssign
+      events:
+        - avi:jira:assigned:issue
+
+  jira:issuePanel:
+    - key: handoff-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Handoff brief
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  llm:
+    - key: handoff-llm
+      model:
+        - claude
+
+  rovo:agent:
+    - key: handoff-agent
+      name: Handoff
+      description: Catches you up on any Jira issue you inherit - what happened, what was decided, what is still open, and who to ask.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Catch me up on this issue
+        - What was decided on this issue and why?
+        - Who should I ask about this issue?
+      actions:
+        - get-handoff-brief
+
+  action:
+    - key: get-handoff-brief
+      name: Get handoff brief
+      function: actionBrief
+      actionVerb: GET
+      description: Builds a catch-up brief for a Jira issue from its comments, history, linked issues and related Confluence pages. Use when someone asks to be caught up on, or what was decided on, an issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123. Use the issue in the current context if the user does not name one.
+
+  function:
+    - key: onAssign
+      handler: index.onAssign
+      timeoutSeconds: 120
+    - key: resolver
+      handler: index.resolver
+      timeoutSeconds: 120
+    - key: actionBrief
+      handler: index.actionBrief
+      timeoutSeconds: 120
+
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: src/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - search:confluence
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/REPLACE-ME-RUN-forge-register
