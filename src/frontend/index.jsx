@@ -25,7 +25,13 @@ const card = xcss({
 });
 
 function Sources({ ids = [], sources }) {
-  const found = ids.map((id) => sources[id]).filter(Boolean);
+  // One link per distinct source label: "Comment by Priya (3)" instead of three identical links.
+  const byLabel = new Map();
+  for (const s of ids.map((id) => sources[id]).filter(Boolean)) {
+    const prev = byLabel.get(s.label);
+    byLabel.set(s.label, prev ? { ...prev, n: prev.n + 1 } : { ...s, n: 1 });
+  }
+  const found = [...byLabel.values()].map((s) => ({ ...s, label: s.n > 1 ? `${s.label} (${s.n})` : s.label }));
   if (!found.length) return null;
   return (
     <Inline space="space.100" shouldWrap>
@@ -46,6 +52,8 @@ function Section({ title, items, render }) {
     </Stack>
   );
 }
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function ago(iso) {
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -158,7 +166,8 @@ function App() {
       <Section title="Suggested next steps" items={b.nextSteps} render={(n, i) => <Text key={i}>→ {n}</Text>} />
 
       <Text size="small" color="color.text.subtlest">
-        Read {s.comments} comments, {s.changes} status/owner changes, {s.links} linked issues and {s.pages} Confluence pages.
+        Read {plural(s.comments, 'comment')}, {plural(s.changes, 'status/owner change')}, {plural(s.links, 'linked issue')} and{' '}
+        {plural(s.pages, 'Confluence page')}.
         {rec.mode === 'basic' ? ' AI was unavailable, so this brief uses keyword rules.' : ''}
       </Text>
     </Stack>
