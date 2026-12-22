@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import { speakerFromTag } from './shape';
 
 const MAX_COMMENTS = 60;
 const MAX_PAGES = 4;
@@ -12,7 +13,7 @@ async function jira(path) {
 
 async function confluence(path) {
   const res = await api.asApp().requestConfluence(path, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`Confluence ${res.status}`);
+  if (!res.ok) throw new Error(`Confluence ${res.status}: ${(await res.text()).slice(0, 160)}`);
   return res.json();
 }
 
@@ -47,7 +48,18 @@ async function siteBaseUrl() {
   }
 }
 
+/**
+ * Briefs are readable by anyone who can view the issue, so pages with their own read restrictions are left out.
+ * Fails closed: if the restrictions can't be read, the page is skipped.
+ */
+async function isRestricted(id) {
+  const r = await confluence(route`/wiki/rest/api/content/${id}/restriction/byOperation/read`);
+  return (r.restrictions?.user?.size || r.restrictions?.user?.results?.length || 0) > 0 ||
+    (r.restrictions?.group?.size || r.restrictions?.group?.results?.length || 0) > 0;
+}
+
 async function loadPage(id, baseUrl) {
+  if (await isRestricted(id)) throw new Error(`page ${id} has read restrictions`);
   const p = await confluence(route`/wiki/api/v2/pages/${id}?body-format=storage`);
   return {
     id: String(p.id),
@@ -68,13 +80,14 @@ export async function collectContext(issueKey) {
   );
   const f = issue.fields;
 
-  const commentsRes = await jira(route`/rest/api/2/issue/${issueKey}/comment?maxResults=${MAX_COMMENTS}&orderBy=created`);
+  // Newest comments matter most for a handoff: take the latest MAX_COMMENTS, then read them oldest first.
+  const commentsRes = await jira(route`/rest/api/2/issue/${issueKey}/comment?maxResults=${MAX_COMMENTS}&orderBy=-created`);
   const comments = (commentsRes.comments || [])
+    .reverse()
     .filter((c) => c.author?.accountType !== 'app') // skip Handoff's own notes
     .map((c, i) => ({
     id: `C${i + 1}`,
-    // A leading "[Name, role]" tag names the real speaker (e.g. notes pasted from a meeting).
-    author: (c.body || '').match(/^\[([^,\]]+)/)?.[1]?.trim() || c.author?.displayName || 'Unknown',
+    author: speakerFromTag(c.body) || c.author?.displayName || 'Unknown',
     created: c.created,
     body: (c.body || '').slice(0, 1500),
     url: `${baseUrl}/browse/${issueKey}?focusedCommentId=${c.id}`,
@@ -130,8 +143,8 @@ export async function collectContext(issueKey) {
     try {
       const p = await loadPage(id, baseUrl);
       pages.push({ ...p, id: `P${pages.length + 1}`, pageId: p.id });
-    } catch {
-      /* page not readable by the app: skip it */
+    } catch (e) {
+      console.warn(`Skipped Confluence page ${id}: ${e.message}`);
     }
   }
 

@@ -7,7 +7,10 @@ Handoff is an Atlassian Forge app built for Codegeist 2026 by Bhupal Lambodhar.
 ## What Handoff reads
 When a Jira issue is reassigned, or when someone clicks **Catch me up** or asks the Handoff Rovo agent, Handoff reads:
 - the issue's summary, description, comments, change history and linked issues;
-- Confluence pages that are linked from the issue or that mention the issue key.
+- Confluence pages that are linked from the issue or that mention the issue key. Pages with their own read
+  restrictions are skipped, because a brief is visible to everyone who can view the issue.
+
+The Rovo agent only answers about issues the person asking is allowed to browse.
 
 ## What Handoff stores
 Handoff stores the latest brief for each issue in **Forge storage** (Atlassian's hosted key-value store). A brief contains

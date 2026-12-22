@@ -1,8 +1,9 @@
 import { chat, list } from '@forge/llm';
 import { kvs } from '@forge/kvs';
 import { collectContext, sourceIndex } from './context';
+import { cleanIds, normalizeBrief, parseJson, fallbackBrief } from './shape';
 
-const DECISION_WORDS = /\b(decided|decision|agreed|we will|we'll|going with|won't|will not|approved|chose|settled on|final call)\b/i;
+export { briefToMarkdown } from './shape';
 
 let cachedModel;
 async function pickModel() {
@@ -50,28 +51,10 @@ Reply with JSON only, no prose, matching exactly:
  "nextSteps": [string]}
 Use empty arrays when there is nothing to report. Max 5 items per list.`;
 
-function parseJson(text) {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start < 0 || end < 0) throw new Error('No JSON in LLM reply');
-  return JSON.parse(text.slice(start, end + 1));
-}
-
 function replyText(res) {
   const content = res?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   return (content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
-}
-
-const ID_REFS = /\s*\((?:\s*(?:see\s+)?[CLP]\d+\s*,?\s*)+\)|\s*\[(?:\s*[CLP]\d+\s*,?\s*)+\]/g;
-
-/** Removes stray source ids like "(C8)" or "(C4, L2)" from text fields. */
-export function cleanIds(v) {
-  if (typeof v === 'string') return v.replace(ID_REFS, '').trim();
-  if (Array.isArray(v)) return v.map(cleanIds);
-  if (v && typeof v === 'object')
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'sources' ? x : cleanIds(x)]));
-  return v;
 }
 
 async function llmBrief(ctx, newOwner) {
@@ -84,35 +67,7 @@ async function llmBrief(ctx, newOwner) {
     temperature: 0.2,
     max_completion_tokens: 1200,
   });
-  return cleanIds(parseJson(replyText(res)));
-}
-
-/** Rule-based brief: always works, used when the LLM is unavailable. */
-export function fallbackBrief(ctx) {
-  const decisions = ctx.comments
-    .filter((c) => DECISION_WORDS.test(c.body))
-    .slice(-5)
-    .map((c) => ({ text: `${c.author}: ${c.body.split('\n')[0].slice(0, 200)}`, sources: [c.id] }));
-  const openQuestions = ctx.comments
-    .slice(-10)
-    .filter((c) => c.body.includes('?'))
-    .slice(-5)
-    .map((c) => ({ text: `${c.author}: ${c.body.split('\n').find((l) => l.includes('?')).slice(0, 200)}`, sources: [c.id] }));
-  const counts = {};
-  ctx.comments.forEach((c) => (counts[c.author] = (counts[c.author] || 0) + 1));
-  const whoToAsk = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([name, n]) => ({ name, why: `${n} comment${n > 1 ? 's' : ''} on this issue` }));
-  const last = ctx.comments[ctx.comments.length - 1];
-  return {
-    tldr: `${ctx.issue.summary} (${ctx.issue.status}).`,
-    currentState: last ? `Last update from ${last.author} on ${last.created.slice(0, 10)}.` : 'No discussion yet.',
-    decisions,
-    openQuestions,
-    whoToAsk,
-    nextSteps: [],
-  };
+  return normalizeBrief(cleanIds(parseJson(replyText(res))));
 }
 
 /**
@@ -158,34 +113,4 @@ export async function buildBrief(issueKey, { newOwner, trigger = 'manual' } = {}
 
 export async function getBrief(issueKey) {
   return (await kvs.get(`brief:${issueKey}`)) || null;
-}
-
-/** Markdown rendering for Rovo and for plain-text consumers. */
-export function briefToMarkdown(rec) {
-  const b = rec.brief;
-  const cite = (ids = []) =>
-    ids
-      .map((id) => rec.sources[id])
-      .filter(Boolean)
-      .map((s) => `[${s.label}](${s.url})`)
-      .join(', ');
-  const list = (items, fn) => (items?.length ? items.map(fn).join('\n') : '- None found');
-  return [
-    `**${rec.issueKey} handoff brief** (${rec.mode === 'ai' ? 'AI' : 'basic'}, ${rec.generatedAt.slice(0, 16).replace('T', ' ')} UTC)`,
-    '',
-    `**TL;DR:** ${b.tldr}`,
-    `**Where it stands:** ${b.currentState}`,
-    '',
-    '**Decisions made**',
-    list(b.decisions, (d) => `- ${d.text}${d.sources?.length ? ` (${cite(d.sources)})` : ''}`),
-    '',
-    '**Open questions**',
-    list(b.openQuestions, (q) => `- ${q.text}${q.sources?.length ? ` (${cite(q.sources)})` : ''}`),
-    '',
-    '**Who to ask**',
-    list(b.whoToAsk, (p) => `- ${p.name}: ${p.why}`),
-    '',
-    '**Suggested next steps**',
-    list(b.nextSteps, (s) => `- ${s}`),
-  ].join('\n');
 }

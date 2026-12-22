@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "lint": "forge lint",
-    "test": "node --test test/"
+    "test": "node --test 'test/**/*.test.mjs'"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",

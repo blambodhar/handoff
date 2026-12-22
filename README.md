@@ -48,6 +48,22 @@ forge install --site <your-site>.atlassian.net --product jira
 forge install --site <your-site>.atlassian.net --product confluence   # so the app can read pages
 ```
 
+Run the unit tests (pure logic: JSON validation, fallback brief, Markdown and comment rendering):
+
+```bash
+npm test
+```
+
+### Permissions and limits
+
+- Briefs are built as the app, so they can include anything on the issue. They are shown only in the issue's own
+  panel (which Jira displays only to people who can view the issue) and in the @mention comment on that issue.
+- The Rovo action takes an issue key from the user, so it first checks that the person asking can browse that issue.
+- Confluence pages with their own read restrictions are skipped. A page that inherits a restriction from a parent page,
+  or sits in a space the issue's viewers can't see, is not detected yet; keep sensitive pages out of issue links.
+- Comment text is untrusted input to the model. The model can only shape the brief's text; it cannot call tools or
+  change data.
+
 Seed demo data (optional):
 
 ```bash

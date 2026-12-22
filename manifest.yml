@@ -69,6 +69,7 @@ permissions:
     - read:jira-user
     - read:page:confluence
     - search:confluence
+    - read:content-details:confluence
     - storage:app
 
 app:
