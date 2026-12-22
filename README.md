@@ -33,7 +33,7 @@ Rovo action ────┘        │
                     Issue panel (UI Kit)  ·  Rovo agent (markdown)
 ```
 
-Data stays on the Forge platform: no external servers, no egress (eligible for Runs on Atlassian).
+Data stays on the Forge platform: no external servers, no egress.
 
 ## Setup
 
