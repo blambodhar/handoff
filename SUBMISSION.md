@@ -48,6 +48,8 @@ Confluence, cites sources, and acts at the moment of handoff instead of waiting 
   people) is built from the same context, so the panel never breaks.
 - **Forge KVS** stores the latest brief per issue, so the panel loads instantly and Rovo reuses fresh briefs.
 - **Rovo agent** with a `GET` action that returns the brief as markdown with source links.
+- **Unit tests** (`node --test`) for the pure logic: JSON validation, the fallback brief, and Markdown and comment
+  rendering.
 
 ## Challenges we ran into
 
@@ -56,6 +58,9 @@ Confluence, cites sources, and acts at the moment of handoff instead of waiting 
 - **Staying inside Forge limits**: trigger and resolver functions have a 25-second limit, so context collection
   is capped (comments, pages and characters per page) and the whole brief completes in about 10 seconds.
 - **Not reading our own notes**: Handoff's comments are excluded from later briefs, so it doesn't summarize itself.
+- **Respecting permissions**: the app reads as itself, so the Rovo agent first checks that the person asking can
+  browse the issue, and Confluence pages with read restrictions are left out of briefs. The model's JSON is
+  validated before it is stored, so a malformed reply can't break the panel.
 
 ## Accomplishments that we're proud of
 
