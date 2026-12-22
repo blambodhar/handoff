@@ -1,5 +1,7 @@
 import Resolver from '@forge/resolver';
+import api, { route } from '@forge/api';
 import { buildBrief, getBrief, briefToMarkdown } from './brief';
+import { notifyNewOwner } from './notify';
 
 const FRESH_MS = 10 * 60 * 1000;
 
@@ -7,9 +9,12 @@ const FRESH_MS = 10 * 60 * 1000;
 export async function onAssign(event) {
   const issueKey = event?.issue?.key;
   if (!issueKey) return;
-  const newOwner = event?.issue?.fields?.assignee?.displayName;
   try {
-    await buildBrief(issueKey, { newOwner, trigger: 'assigned' });
+    const res = await api.asApp().requestJira(route`/rest/api/2/issue/${issueKey}?fields=assignee`);
+    const assignee = res.ok ? (await res.json()).fields?.assignee : null;
+    if (!assignee) return; // issue was unassigned: nobody to brief, keep the last brief
+    const rec = await buildBrief(issueKey, { trigger: 'assigned', newOwner: assignee.displayName });
+    await notifyNewOwner(rec);
   } catch (e) {
     console.error(`Handoff brief failed for ${issueKey}`, e);
   }

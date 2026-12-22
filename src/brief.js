@@ -39,13 +39,14 @@ function contextForPrompt(ctx, newOwner) {
 
 const SYSTEM = `You write handoff briefs for engineers who just inherited a Jira issue.
 Use ONLY the provided context. Never invent facts, people or decisions.
-Cite sources with their ids (C1, L2, P1). Be concise and concrete.
+Put source ids (C1, L2, P1) ONLY in the "sources" arrays, never inside any text field.
+Be concise and concrete. Use people's names, not ids.
 Reply with JSON only, no prose, matching exactly:
 {"tldr": string (max 2 sentences),
  "currentState": string (1 sentence: where things stand right now),
  "decisions": [{"text": string, "sources": [string]}],
  "openQuestions": [{"text": string, "sources": [string]}],
- "whoToAsk": [{"name": string, "why": string}],
+ "whoToAsk": [{"name": string, "why": string (max 20 words), "sources": [string]}],
  "nextSteps": [string]}
 Use empty arrays when there is nothing to report. Max 5 items per list.`;
 
@@ -62,6 +63,17 @@ function replyText(res) {
   return (content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
 }
 
+const ID_REFS = /\s*\((?:\s*(?:see\s+)?[CLP]\d+\s*,?\s*)+\)|\s*\[(?:\s*[CLP]\d+\s*,?\s*)+\]/g;
+
+/** Removes stray source ids like "(C8)" or "(C4, L2)" from text fields. */
+export function cleanIds(v) {
+  if (typeof v === 'string') return v.replace(ID_REFS, '').trim();
+  if (Array.isArray(v)) return v.map(cleanIds);
+  if (v && typeof v === 'object')
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'sources' ? x : cleanIds(x)]));
+  return v;
+}
+
 async function llmBrief(ctx, newOwner) {
   const res = await chat({
     model: await pickModel(),
@@ -72,7 +84,7 @@ async function llmBrief(ctx, newOwner) {
     temperature: 0.2,
     max_completion_tokens: 1200,
   });
-  return parseJson(replyText(res));
+  return cleanIds(parseJson(replyText(res)));
 }
 
 /** Rule-based brief: always works, used when the LLM is unavailable. */
@@ -129,6 +141,7 @@ export async function buildBrief(issueKey, { newOwner, trigger = 'manual' } = {}
     error,
     trigger,
     newOwner: newOwner || ctx.issue.assignee,
+    assigneeId: ctx.issue.assigneeId,
     generatedAt: new Date().toISOString(),
     sources: sourceIndex(ctx),
     stats: {

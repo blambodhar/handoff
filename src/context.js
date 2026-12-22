@@ -69,9 +69,12 @@ export async function collectContext(issueKey) {
   const f = issue.fields;
 
   const commentsRes = await jira(route`/rest/api/2/issue/${issueKey}/comment?maxResults=${MAX_COMMENTS}&orderBy=created`);
-  const comments = (commentsRes.comments || []).map((c, i) => ({
+  const comments = (commentsRes.comments || [])
+    .filter((c) => c.author?.accountType !== 'app') // skip Handoff's own notes
+    .map((c, i) => ({
     id: `C${i + 1}`,
-    author: c.author?.displayName || 'Unknown',
+    // A leading "[Name, role]" tag names the real speaker (e.g. notes pasted from a meeting).
+    author: (c.body || '').match(/^\[([^,\]]+)/)?.[1]?.trim() || c.author?.displayName || 'Unknown',
     created: c.created,
     body: (c.body || '').slice(0, 1500),
     url: `${baseUrl}/browse/${issueKey}?focusedCommentId=${c.id}`,
@@ -142,6 +145,7 @@ export async function collectContext(issueKey) {
       status: f.status?.name,
       priority: f.priority?.name,
       assignee: f.assignee?.displayName || 'Unassigned',
+      assigneeId: f.assignee?.accountId,
       reporter: f.reporter?.displayName,
       created: f.created,
       updated: f.updated,

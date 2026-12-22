@@ -9,6 +9,7 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Text,
   xcss,
 } from '@forge/react';
@@ -146,9 +147,12 @@ function App() {
         title="Who to ask"
         items={b.whoToAsk}
         render={(p, i) => (
-          <Text key={i}>
-            <Text weight="bold">{p.name}</Text>: {p.why}
-          </Text>
+          <Stack key={i} space="space.050">
+            <Text>
+              <Strong>{p.name}</Strong> · {p.why}
+            </Text>
+            <Sources ids={p.sources} sources={rec.sources} />
+          </Stack>
         )}
       />
       <Section title="Suggested next steps" items={b.nextSteps} render={(n, i) => <Text key={i}>→ {n}</Text>} />
