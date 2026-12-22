@@ -82,6 +82,11 @@ Atlassian Forge · Forge LLM · Rovo agents · Jira Cloud REST API · Confluence
 
 ---
 
+## Links
+
+- Code: https://github.com/blambodhar/handoff
+- Install link: see testing instructions below
+
 ## Testing instructions for judges
 
 1. Install Handoff with the install link into **Jira and Confluence** on your test site.
