@@ -3,7 +3,8 @@
   "reassign": "Watch what happens when the issue changes hands. The moment it's assigned, Handoff reads every comment, the status history, the linked issues, and the Confluence pages that mention this issue. Then it asks Forge LLM for a structured brief.",
   "comment": "Seconds later, the new owner gets an at-mention with where things stand, and what's still open. It arrives through their normal Jira notifications. Nobody had to ask.",
   "panel": "The full brief lives in the Handoff panel, and it's more than a summary of comments. Here are the decisions, each linked to where it was made. The decision not to retry 3DS declines came from Dev, in risk. The load-testing tool choice lives in the Confluence decisions log, not in this issue. Then come the open questions, who to ask and why, and suggested next steps.",
-  "rovo": "The same brief is available in Rovo. Just ask the Handoff agent to catch you up on any issue.",
+  "rovo": "It works in Rovo, too. Pick the Handoff agent, and ask it to catch you up on any issue.",
+  "rovo2": "You get the same brief, with the same sources, right in the chat. No new tool to learn.",
   "arch": "Under the hood, a Forge trigger on reassignment collects Jira and Confluence context, without AI. Forge LLM then writes the brief, with a source for every claim. And if the model is ever unavailable, a rule-based brief still appears. Everything runs on Atlassian: no external servers, and no data leaves the platform.",
   "outro": "Handoffs happen every day: vacations, on-call rotations, shifting priorities. Handoff puts the right knowledge in front of the new owner, at exactly the right moment. That's Handoff."
 }

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const OUT = HERE + 'out/';
-const SITE = 'https://blambodh.atlassian.net';
+const SITE = process.env.SITE_URL || 'https://blambodh.atlassian.net';
 const ISSUE = 'PAY-1';
 const ROVO = process.env.ROVO === '1';
 fs.mkdirSync(OUT, { recursive: true });
@@ -48,7 +48,7 @@ await new Promise((r) => setTimeout(r, 3000));
 // --- Browser ---
 const browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--enable-automation'] });
 const ctx = await browser.newContext({
-  storageState: HERE + '.profile/state.json',
+  storageState: HERE + (process.env.STATE || '.profile/state.json'),
   viewport: { width: 1920, height: 1080 },
   recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } },
 });
@@ -112,7 +112,14 @@ async function hold(k, started) {
 }
 async function openIssue() {
   await page.goto(`${SITE}/browse/${ISSUE}`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('Handoff brief').first().waitFor({ timeout: 30000 });
+  try {
+    await page.getByText('Handoff brief').first().waitFor({ timeout: 15000 });
+  } catch {
+    await page.locator('[data-testid="issue-view-foundation.quick-add.quick-add-items-compact.apps-button-dropdown--trigger"]').click();
+    await sleep(1200);
+    await page.getByRole('menuitem', { name: /Handoff brief/ }).first().click();
+    await page.getByText('Handoff brief').first().waitFor({ timeout: 20000 });
+  }
   await sleep(2500);
   await page.evaluate(() => document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }));
   await tidy();
@@ -134,9 +141,17 @@ await sleep(600);
 mark('reassign');
 s = Date.now();
 await caption('The issue is assigned to its new owner');
-const assigneeField = page.locator('[data-testid="work-item-field.assignee.value-container"]').first();
+const assigneeField = page.locator('[data-testid="work-item-field.assignee.value-container"], [data-testid="issue.issue-view-layout.issue-view-assignee-field.assignee"]').first();
+const inlineAssign = page.getByRole('button', { name: 'Assign to me' }).or(page.getByText('Assign to me', { exact: true })).first();
 let assignedInUi = false;
 try {
+  if (await inlineAssign.isVisible().catch(() => false)) {
+    await inlineAssign.hover();
+    await sleep(900);
+    await inlineAssign.click();
+    assignedInUi = true;
+    throw 'done';
+  }
   await assigneeField.hover();
   await sleep(700);
   await assigneeField.click();
@@ -148,9 +163,11 @@ try {
   await opt.click();
   assignedInUi = true;
 } catch (e) {
-  console.log('UI assign failed, using the API:', e.message.split('\n')[0]);
+  if (e === 'done') { /* assigned through the inline link */ } else {
+  console.log('UI assign failed, using the API:', String(e.message || e).split('\n')[0]);
   await page.keyboard.press('Escape');
   await rest('PUT', `/rest/api/3/issue/${ISSUE}/assignee`, { accountId: me.accountId });
+  }
 }
 console.log('assigned in UI:', assignedInUi);
 await sleep(1500);
@@ -164,7 +181,9 @@ console.log('handoff comment posted:', posted);
 await hold('reassign', s);
 
 // Scene 3: the @mention comment
+mark('cut:start');
 await openIssue();
+mark('cut:end');
 mark('comment');
 s = Date.now();
 await caption('The new owner is @mentioned with where things stand');
@@ -191,11 +210,40 @@ await hold('panel', s);
 
 // Scene 5 (optional): Rovo
 if (ROVO) {
+  mark('cut:start');
+  await openIssue();
+  mark('cut:end');
   mark('rovo');
   s = Date.now();
   await caption('Also in Rovo: “Catch me up on PAY-1”');
-  // Rovo UI steps go here once Rovo is enabled on the site.
+  await page.getByRole('button', { name: /Ask Rovo/ }).first().click();
+  await sleep(3000);
+  const changeAgent = page.getByRole('button', { name: /Change agent/ }).first();
+  if (!(await changeAgent.getAttribute('aria-label') || '').includes('Handoff')) {
+    await changeAgent.click();
+    await sleep(1200);
+    await page.getByPlaceholder('Search agents').fill('Handoff');
+    await sleep(2000);
+    await page.getByText('Handoff', { exact: true }).last().click();
+    await sleep(2500);
+  }
+  const input = page.locator('[contenteditable="true"]').last();
+  await input.click();
+  await page.keyboard.type('Catch me up on PAY-1', { delay: 55 });
+  await sleep(600);
+  await page.keyboard.press('Enter');
   await hold('rovo', s);
+  mark('cut:start');
+  await page.getByText(/Decisions made/).last().waitFor({ timeout: 120000 }).catch(() => console.log('Rovo answer not detected'));
+  await sleep(1500);
+  mark('cut:end');
+  mark('rovo2');
+  s = Date.now();
+  await caption('The Handoff agent answers with the same sourced brief');
+  await wheel(600, 25, 1700, 650);
+  await sleep(1500);
+  await wheel(600, 25, 1700, 650);
+  await hold('rovo2', s);
 }
 
 // Scene 6: architecture
@@ -206,8 +254,10 @@ s = Date.now();
 await hold('arch', s);
 
 // Scene 7: outro
+mark('cut:start');
 await openIssue();
 await smoothScrollTo(page.getByText('Handoff brief').first());
+mark('cut:end');
 mark('outro');
 s = Date.now();
 await caption('Handoff — the right context at the moment work changes hands');

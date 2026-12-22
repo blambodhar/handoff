@@ -4,19 +4,23 @@ import { execFileSync } from 'node:child_process';
 
 const OUT = new URL('./out/', import.meta.url).pathname;
 const [raw, marksJson, endArg] = process.argv.slice(2);
-const marks = JSON.parse(marksJson);
+const allMarks = JSON.parse(marksJson);
+const marks = allMarks;
+const voiced = allMarks.filter((m) => !m.k.startsWith('cut:'));
 const end = Number(endArg) / 1000;
-const at = Object.fromEntries(marks.map((m) => [m.k, m.at / 1000]));
+const at = Object.fromEntries(voiced.map((m) => [m.k, m.at / 1000]));
 const dur = (k) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}${k}.wav`]).toString());
 
-// Keep-segments: cut the reload after "reassign" and after "arch".
+// Keep-segments: drop every [cut:start, cut:end] span (page reloads, waiting for AI).
 const segs = [];
-let cur = at.intro - 0.3;
-for (const [k, next] of [['reassign', 'comment'], ['arch', 'outro']]) {
-  if (at[k] === undefined || at[next] === undefined) continue;
-  const gapStart = at[k] + dur(k) + 0.8;
-  const gapEnd = at[next] - 0.25;
-  if (gapEnd > gapStart) {
+let cur = marks.find((m) => !m.k.startsWith('cut:')).at / 1000 - 0.3;
+for (let i = 0; i < marks.length; i++) {
+  if (marks[i].k !== 'cut:start') continue;
+  const endMark = marks.slice(i + 1).find((m) => m.k === 'cut:end');
+  if (!endMark) continue;
+  const gapStart = marks[i].at / 1000 + 0.2;
+  const gapEnd = endMark.at / 1000 - 0.2;
+  if (gapEnd > gapStart && gapStart > cur) {
     segs.push([cur, gapStart]);
     cur = gapEnd;
   }
@@ -33,11 +37,11 @@ const mapT = (t) => {
 };
 
 const args = ['-y', '-i', raw];
-marks.forEach((m) => args.push('-i', `${OUT}${m.k}.wav`));
+voiced.forEach((m) => args.push('-i', `${OUT}${m.k}.wav`));
 const vparts = segs.map(([a, b], i) => `[0:v]trim=start=${a}:end=${b},setpts=PTS-STARTPTS[v${i}]`);
 const vcat = `${segs.map((_, i) => `[v${i}]`).join('')}concat=n=${segs.length}:v=1:a=0[vout]`;
-const aparts = marks.map((m, i) => `[${i + 1}:a]adelay=${Math.round((mapT(at[m.k]) + 0.3) * 1000)}:all=1[a${i}]`);
-const amix = `${marks.map((_, i) => `[a${i}]`).join('')}amix=inputs=${marks.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]`;
+const aparts = voiced.map((m, i) => `[${i + 1}:a]adelay=${Math.round((mapT(at[m.k]) + 0.3) * 1000)}:all=1[a${i}]`);
+const amix = `${voiced.map((_, i) => `[a${i}]`).join('')}amix=inputs=${voiced.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]`;
 const total = segs.reduce((s, [a, b]) => s + (b - a), 0);
 
 execFileSync('ffmpeg', [
