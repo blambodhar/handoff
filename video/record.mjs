@@ -30,25 +30,12 @@ const appComments = async () =>
   ((await rest('GET', `/rest/api/2/issue/${ISSUE}/comment?maxResults=100`)).comments || []).filter((c) => c.author?.accountType === 'app');
 
 // --- Narration ---
-const LINES = {
-  intro:
-    "Priya leads the payments team, and she's out for three weeks from Monday. This issue, with its long comment thread, two linked tickets and a Confluence design page, is about to land on someone else's plate. Where do they even start?",
-  reassign:
-    "Watch what happens when the issue changes hands. As soon as it's assigned, Handoff reads every comment, the status history, the linked issues, and the Confluence pages that mention this issue. Then it asks Forge L L M for a structured brief.",
-  comment:
-    'Seconds later, the new owner gets an at-mention with where things stand and what is still open. It arrives through their normal Jira notifications. Nobody had to ask.',
-  panel:
-    "The full brief lives in the Handoff panel, and it's more than a summary of comments. Decisions made, each linked to where it was made. The decision not to retry three D S declines came from Dev, in risk. The load testing tool choice lives in the Confluence decisions log, not in this issue. Then the open questions, who to ask and why, and suggested next steps.",
-  rovo: 'The same brief is available in Rovo. Ask the Handoff agent to catch you up on any issue.',
-  arch:
-    'Under the hood, a Forge trigger on reassignment collects Jira and Confluence context without A I. Forge L L M writes the brief, with a source for every claim. If the model is unavailable, a rule-based brief still appears. Everything runs on Atlassian: no external servers, and no data leaves the platform.',
-  outro:
-    'Handoffs happen every day: vacations, on-call rotations, shifting priorities. Handoff puts the right knowledge in front of the new owner at exactly that moment. That is Handoff.',
-};
+const LINES = JSON.parse(fs.readFileSync(HERE + 'narration.json', 'utf8'));
 const dur = {};
 for (const [k, text] of Object.entries(LINES)) {
-  execFileSync('say', ['-v', 'Samantha', '-r', '172', '-o', `${OUT}${k}.aiff`, text]);
-  dur[k] = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}${k}.aiff`]).toString()) * 1000;
+  // Kokoro WAVs come from tts.py; fall back to macOS say if missing.
+  if (!fs.existsSync(`${OUT}${k}.wav`)) execFileSync('say', ['-v', 'Samantha', '-o', `${OUT}${k}.wav`, '--data-format=LEI16@24000', text]);
+  dur[k] = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}${k}.wav`]).toString()) * 1000;
 }
 console.log('narration ms:', JSON.stringify(Object.fromEntries(Object.entries(dur).map(([k, v]) => [k, Math.round(v)]))));
 
@@ -233,20 +220,6 @@ await ctx.close();
 await browser.close();
 console.log('marks:', JSON.stringify(marks), 'end:', end);
 
-// --- Assemble: trim to first scene, lay narration at scene marks ---
-const start = marks[0].at / 1000 - 0.3;
-const audioKeys = marks.map((m) => m.k);
-const inputs = ['-y', '-ss', String(start), '-i', videoPath];
-audioKeys.forEach((k) => inputs.push('-i', `${OUT}${k}.aiff`));
-const delays = marks.map((m, i) => `[${i + 1}:a]adelay=${Math.max(0, Math.round(m.at - start * 1000 + 300))}:all=1[a${i}]`);
-const filter = `${delays.join(';')};${marks.map((_, i) => `[a${i}]`).join('')}amix=inputs=${marks.length}:normalize=0[aout]`;
-execFileSync('ffmpeg', [
-  ...inputs,
-  '-filter_complex', filter,
-  '-map', '0:v', '-map', '[aout]',
-  '-t', String(end / 1000 - start),
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
-  '-c:a', 'aac', '-b:a', '160k',
-  `${OUT}handoff-demo.mp4`,
-], { stdio: 'inherit' });
+// --- Assemble (cuts reload gaps, lays narration) ---
+execFileSync('node', [HERE + 'assemble.mjs', videoPath, JSON.stringify(marks), String(end)], { stdio: 'inherit' });
 console.log('Done:', `${OUT}handoff-demo.mp4`);

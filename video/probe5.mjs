@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const ctx = await browser.newContext({ storageState: new URL('./.profile/state.json', import.meta.url).pathname, viewport: { width: 1920, height: 1080 } });
+const page = await ctx.newPage();
+await page.goto('https://blambodh.atlassian.net/jira/for-you', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(9000);
+await page.getByRole('button', { name: 'Switch sites or apps' }).click();
+await page.waitForTimeout(2000);
+await page.getByText('2 more').click().catch(() => {});
+await page.waitForTimeout(2000);
+const items = await page.locator('a, [role=menuitem], button').evaluateAll((e) => e.map((x) => (x.textContent || '').trim()).filter((t) => t && t.length < 40));
+console.log(JSON.stringify([...new Set(items)].slice(0, 60)));
+await page.screenshot({ path: process.argv[2] + '/more.png' });
+await browser.close();

@@ -7,7 +7,7 @@ const [raw, marksJson, endArg] = process.argv.slice(2);
 const marks = JSON.parse(marksJson);
 const end = Number(endArg) / 1000;
 const at = Object.fromEntries(marks.map((m) => [m.k, m.at / 1000]));
-const dur = (k) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}${k}.aiff`]).toString());
+const dur = (k) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}${k}.wav`]).toString());
 
 // Keep-segments: cut the reload after "reassign" and after "arch".
 const segs = [];
@@ -33,11 +33,11 @@ const mapT = (t) => {
 };
 
 const args = ['-y', '-i', raw];
-marks.forEach((m) => args.push('-i', `${OUT}${m.k}.aiff`));
+marks.forEach((m) => args.push('-i', `${OUT}${m.k}.wav`));
 const vparts = segs.map(([a, b], i) => `[0:v]trim=start=${a}:end=${b},setpts=PTS-STARTPTS[v${i}]`);
 const vcat = `${segs.map((_, i) => `[v${i}]`).join('')}concat=n=${segs.length}:v=1:a=0[vout]`;
 const aparts = marks.map((m, i) => `[${i + 1}:a]adelay=${Math.round((mapT(at[m.k]) + 0.3) * 1000)}:all=1[a${i}]`);
-const amix = `${marks.map((_, i) => `[a${i}]`).join('')}amix=inputs=${marks.length}:normalize=0[aout]`;
+const amix = `${marks.map((_, i) => `[a${i}]`).join('')}amix=inputs=${marks.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]`;
 const total = segs.reduce((s, [a, b]) => s + (b - a), 0);
 
 execFileSync('ffmpeg', [

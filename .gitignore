@@ -4,3 +4,4 @@ node_modules/
 video/node_modules/
 video/.profile/
 video/out/
+video/.tts/
