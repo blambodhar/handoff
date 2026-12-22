@@ -3,7 +3,7 @@
 **Tagline (max ~200 chars):** When a Jira issue changes hands, Handoff briefs the new owner instantly: what was decided, what's still open, and who to ask — with links to every source.
 
 **Category:** Apps for Software Teams
-**Bonus prizes to opt into:** Best Agents (Rovo), Best App with Atlassian MCP
+**Bonus prize (one allowed):** Best Agents - Rovo/Assignable agents (the app also exposes an MCP tool, described in the story)
 
 ---
 
