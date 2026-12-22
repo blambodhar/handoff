@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const OUT = process.argv[2];
+const browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--enable-automation'] });
+const ctx = await browser.newContext({ storageState: new URL('./.profile/state.json', import.meta.url).pathname, viewport: { width: 1920, height: 1080 } });
+const page = await ctx.newPage();
+await page.goto('https://blambodh.atlassian.net/wiki/home', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(9000);
+await page.screenshot({ path: `${OUT}/wiki.png` });
+console.log('wiki rovo mentions:', await page.getByText(/rovo/i).count(), await page.locator('[aria-label*="Rovo" i], [aria-label*="chat" i]').evaluateAll((e) => e.map((x) => x.getAttribute('aria-label'))));
+await page.goto('https://blambodh.atlassian.net/browse/PAY-1', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(8000);
+await page.getByRole('button', { name: 'Switch sites or apps' }).click();
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${OUT}/switcher.png` });
+await browser.close();

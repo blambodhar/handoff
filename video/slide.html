@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Handoff architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1920px; height: 1080px; font-family: -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
+         background: #0b1220; color: #e6edf7; display: flex; flex-direction: column; padding: 90px 120px; }
+  h1 { font-size: 64px; font-weight: 700; letter-spacing: -1px; }
+  h1 span { color: #579dff; }
+  .sub { font-size: 30px; color: #9fb0c8; margin-top: 14px; }
+  .flow { display: grid; grid-template-columns: 1fr 70px 1.15fr 70px 1fr; align-items: center; margin-top: 80px; }
+  .col { display: flex; flex-direction: column; gap: 22px; }
+  .box { background: #131d31; border: 2px solid #26354f; border-radius: 18px; padding: 26px 30px; }
+  .box b { display: block; font-size: 30px; margin-bottom: 8px; }
+  .box small { font-size: 22px; color: #9fb0c8; line-height: 1.35; display: block; }
+  .core { border-color: #579dff; background: #0f2342; }
+  .ai { border-color: #9f8fef; background: #1c1838; }
+  .arrow { font-size: 54px; color: #579dff; text-align: center; }
+  .foot { margin-top: auto; display: flex; gap: 22px; }
+  .pill { font-size: 24px; padding: 12px 24px; border-radius: 999px; background: #16233a; border: 2px solid #26354f; }
+  .pill.ok { border-color: #4bce97; color: #7ee2b8; }
+</style>
+</head>
+<body>
+  <h1>Handoff: <span>context at the moment of handoff</span></h1>
+  <div class="sub">One Forge app. No external servers. No data leaves Atlassian.</div>
+  <div class="flow">
+    <div class="col">
+      <div class="box"><b>Reassignment</b><small>Forge trigger<br>avi:jira:assigned:issue</small></div>
+      <div class="box"><b>Catch me up</b><small>Issue panel button</small></div>
+      <div class="box"><b>Rovo agent</b><small>"Catch me up on PAY-1"</small></div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col">
+      <div class="box core"><b>Collect context</b><small>Comments · history · linked issues<br>Confluence pages that mention the issue</small></div>
+      <div class="box ai"><b>Forge LLM brief</b><small>Decided · open · who to ask · next steps<br>Every claim carries its source</small></div>
+      <div class="box"><b>Rule-based fallback</b><small>A brief even when AI is unavailable</small></div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col">
+      <div class="box"><b>@mention comment</b><small>New owner is notified instantly</small></div>
+      <div class="box"><b>Issue panel</b><small>Full brief with source links</small></div>
+      <div class="box"><b>Rovo answer</b><small>Markdown brief in chat</small></div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="pill ok">✓ Runs on Atlassian eligible</div>
+    <div class="pill">Forge · UI Kit · Forge LLM · Rovo · KVS</div>
+    <div class="pill">Jira + Confluence</div>
+  </div>
+</body>
+</html>
