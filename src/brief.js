@@ -108,7 +108,9 @@ export function fallbackBrief(ctx) {
  * mode: 'ai' when Forge LLM produced it, 'basic' when the rule-based fallback did.
  */
 export async function buildBrief(issueKey, { newOwner, trigger = 'manual' } = {}) {
+  const t0 = Date.now();
   const ctx = await collectContext(issueKey);
+  const tCtx = Date.now() - t0;
   let brief;
   let mode = 'ai';
   let error;
@@ -137,6 +139,7 @@ export async function buildBrief(issueKey, { newOwner, trigger = 'manual' } = {}
     },
   };
   await kvs.set(`brief:${issueKey}`, record);
+  console.log(`brief ${issueKey} trigger=${trigger} mode=${mode} context=${tCtx}ms total=${Date.now() - t0}ms stats=${JSON.stringify(record.stats)}${error ? ` error=${error}` : ''}`);
   return record;
 }
 
