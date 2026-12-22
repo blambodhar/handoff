@@ -3,7 +3,7 @@
 **Tagline (max ~200 chars):** When a Jira issue changes hands, Handoff briefs the new owner instantly: what was decided, what's still open, and who to ask — with links to every source.
 
 **Category:** Apps for Software Teams
-**Bonus prizes to opt into:** Best Rovo Agent
+**Bonus prizes to opt into:** Best Rovo Agent (optional: the agent ships in the app, but it is not shown in the video because Rovo chat was not available on our dev site)
 
 ---
 
@@ -29,7 +29,7 @@ Handoff watches for one moment: **reassignment**. When an issue changes hands, i
 3. **Tells the new owner**: it posts a comment that @mentions them with the TL;DR and the open questions, so the
    brief arrives through their normal Jira notifications.
 4. **Shows the full brief in an issue panel**, with a Refresh button.
-5. **Answers in Rovo**: the Handoff agent responds to "Catch me up on PAY-1" or "Who should I ask about this?"
+5. **Includes a Rovo agent**: on Rovo-enabled sites, the Handoff agent answers "Catch me up on PAY-1" using the same brief.
 
 Unlike a summary of comments, Handoff separates *decided* from *still open*, reads across Jira and
 Confluence, cites sources, and acts at the moment of handoff instead of waiting to be asked.
@@ -90,6 +90,6 @@ Atlassian Forge · Forge LLM · Rovo agents · Jira Cloud REST API · Confluence
    10 seconds.
 4. **Reassign the issue** to yourself or a colleague. Within about 15 seconds, a Handoff comment @mentioning the
    new owner appears in the activity feed, and the panel shows "prepared on reassignment".
-5. In **Rovo chat**, select the **Handoff** agent and ask: "Catch me up on <ISSUE-KEY>".
+5. If your site has Rovo chat: select the **Handoff** agent and ask "Catch me up on <ISSUE-KEY>". (Our dev site did not expose Rovo chat, so this path is untested by us.)
 
 Optional: `scripts/seed.mjs` in the repo creates the demo project used in the video.
