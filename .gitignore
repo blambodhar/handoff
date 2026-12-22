@@ -5,3 +5,4 @@ video/node_modules/
 video/.profile/
 video/out/
 video/.tts/
+.DS_Store
