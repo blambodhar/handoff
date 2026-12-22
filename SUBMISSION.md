@@ -3,7 +3,7 @@
 **Tagline (max ~200 chars):** When a Jira issue changes hands, Handoff briefs the new owner instantly: what was decided, what's still open, and who to ask — with links to every source.
 
 **Category:** Apps for Software Teams
-**Bonus prizes to opt into:** Best Rovo Agent
+**Bonus prizes to opt into:** Best Agents (Rovo), Best App with Atlassian MCP
 
 ---
 
@@ -30,6 +30,9 @@ Handoff watches for one moment: **reassignment**. When an issue changes hands, i
    brief arrives through their normal Jira notifications.
 4. **Shows the full brief in an issue panel**, with a Refresh button.
 5. **Answers in Rovo**: pick the Handoff agent in Rovo chat and ask "Catch me up on PAY-1" or "Who should I ask about this?" to get the same sourced brief in the chat.
+6. **Works in your editor through MCP**: the same action is exposed as a tool on the Atlassian MCP server
+   (`rovo:mcp`), so a developer can ask Claude Code, Cursor or VS Code "catch me up on PAY-1" and get the sourced
+   brief without opening Jira.
 
 Unlike a summary of comments, Handoff separates *decided* from *still open*, reads across Jira and
 Confluence, cites sources, and acts at the moment of handoff instead of waiting to be asked.
@@ -48,6 +51,8 @@ Confluence, cites sources, and acts at the moment of handoff instead of waiting 
   people) is built from the same context, so the panel never breaks.
 - **Forge KVS** stores the latest brief per issue, so the panel loads instantly and Rovo reuses fresh briefs.
 - **Rovo agent** with a `GET` action that returns the brief as markdown with source links.
+- **`rovo:mcp` module** exposing that same action as a read-only MCP tool, `get-handoff-brief`, with `app.rovo`
+  metadata for discovery. Tested end to end from Claude Code.
 - **Unit tests** (`node --test`) for the pure logic: JSON validation, the fallback brief, and Markdown and comment
   rendering.
 
@@ -57,6 +62,8 @@ Confluence, cites sources, and acts at the moment of handoff instead of waiting 
   structured JSON where every claim carries source ids, and render those as links.
 - **Staying inside Forge limits**: trigger and resolver functions have a 25-second limit, so context collection
   is capped (comments, pages and characters per page) and the whole brief completes in about 10 seconds.
+- **MCP admin settings**: tools are exposed per product install, so enabling them on the Jira install alone wasn't
+  enough; the MCP endpoint only listed the tool once the Confluence install was enabled too.
 - **Not reading our own notes**: Handoff's comments are excluded from later briefs, so it doesn't summarize itself.
 - **Respecting permissions**: the app reads as itself, so the Rovo agent first checks that the person asking can
   browse the issue, and Confluence pages with read restrictions are left out of briefs. The model's JSON is
@@ -103,5 +110,9 @@ Atlassian Forge · Forge LLM · Rovo agents · Jira Cloud REST API · Confluence
 4. **Reassign the issue** to yourself or a colleague. Within about 15 seconds, a Handoff comment @mentioning the
    new owner appears in the activity feed, and the panel shows "prepared on reassignment".
 5. Click **Ask Rovo** → agent switcher → search **Handoff** → ask: "Catch me up on <ISSUE-KEY>".
+6. MCP (optional): in admin.atlassian.com → Site settings → Connected apps → handoff → **Tools** → **Enable tools**,
+   for both the Jira and Confluence installs. Then in Claude Code:
+   `claude mcp add --transport http handoff https://mcp.atlassian.com/forge/44233bac-ac7d-4e6c-8965-a1e5c4b71ab2`,
+   run `/mcp` to sign in, and ask "Use the handoff tool to catch me up on <ISSUE-KEY>".
 
 Optional: `scripts/seed.mjs` in the repo creates the demo project used in the video.

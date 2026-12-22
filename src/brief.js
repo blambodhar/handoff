@@ -1,7 +1,7 @@
 import { chat, list } from '@forge/llm';
 import { kvs } from '@forge/kvs';
 import { collectContext, sourceIndex } from './context';
-import { cleanIds, normalizeBrief, parseJson, fallbackBrief } from './shape';
+import { cleanIds, nameIds, normalizeBrief, parseJson, fallbackBrief } from './shape';
 
 export { briefToMarkdown } from './shape';
 
@@ -42,6 +42,7 @@ const SYSTEM = `You write handoff briefs for engineers who just inherited a Jira
 Use ONLY the provided context. Never invent facts, people or decisions.
 Put source ids (C1, L2, P1) ONLY in the "sources" arrays, never inside any text field.
 Be concise and concrete. Use people's names, not ids.
+Refer to people by name only; never guess their pronouns (no he/she/his/her).
 Reply with JSON only, no prose, matching exactly:
 {"tldr": string (max 2 sentences),
  "currentState": string (1 sentence: where things stand right now),
@@ -89,16 +90,17 @@ export async function buildBrief(issueKey, { newOwner, trigger = 'manual' } = {}
     mode = 'basic';
     error = String(e.message || e).slice(0, 200);
   }
+  const sources = sourceIndex(ctx);
   const record = {
     issueKey,
-    brief,
+    brief: nameIds(brief, sources),
     mode,
     error,
     trigger,
     newOwner: newOwner || ctx.issue.assignee,
     assigneeId: ctx.issue.assigneeId,
     generatedAt: new Date().toISOString(),
-    sources: sourceIndex(ctx),
+    sources,
     stats: {
       comments: ctx.comments.length,
       pages: ctx.pages.length,

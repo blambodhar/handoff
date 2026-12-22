@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanIds,
+  nameIds,
   normalizeBrief,
   parseJson,
   speakerFromTag,
@@ -91,4 +92,23 @@ test('mentionCommentAdf never emits empty text nodes', () => {
   assert.ok(texts.length > 0);
   for (const t of texts) assert.ok(t.text.length > 0, 'empty text node');
   assert.equal(walk(adf).find((n) => n.type === 'mention').attrs.id, 'abc');
+});
+
+test('nameIds turns bare source ids in prose into readable names', () => {
+  const sources = {
+    P1: { label: 'Payment retries: design and decisions (PAY-1)', url: 'u' },
+    C3: { label: 'Comment by Marcus Lee', url: 'u' },
+    L2: { label: 'PAY-2: Load test payment retries', url: 'u' },
+  };
+  const out = nameIds(
+    { nextSteps: ['Document the rollout in P1.', 'See C3 and the result from L2.', 'Triage the P1 incident first.', 'Check in P9.'], decisions: [{ text: 'x', sources: ['P1'] }] },
+    sources,
+  );
+  assert.deepEqual(out.nextSteps, [
+    'Document the rollout in the "Payment retries: design and decisions (PAY-1)" page.',
+    "See Marcus Lee's comment and the result from PAY-2.",
+    'Triage the P1 incident first.',
+    'Check in P9.',
+  ]);
+  assert.deepEqual(out.decisions[0].sources, ['P1']);
 });

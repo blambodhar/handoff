@@ -20,19 +20,21 @@ Built on Atlassian Forge for Codegeist 2026.
 - **Fallback**: if the LLM is unavailable, a rule-based brief is built from the same context, so the panel never breaks.
 - **Issue panel** (UI Kit): the brief with clickable sources, plus a "Catch me up" or "Refresh" button.
 - **Rovo agent "Handoff"**: ask "Catch me up on PAY-42" or "Who should I ask about this?" anywhere in Rovo.
+- **MCP tool** (`rovo:mcp`): the same `get-handoff-brief` action is exposed through the Atlassian MCP server, so
+  Claude Code, Cursor or any MCP client can pull a sourced brief without leaving the editor.
 
 ## Architecture
 
 ```
 assigned event ─┐
 panel button ───┼─> collectContext (Jira + Confluence REST, asApp)
-Rovo action ────┘        │
+Rovo / MCP ─────┘        │
                          ├─> Forge LLM (Claude) ──> JSON brief with source ids
                          └─> fallback rules (if the LLM fails)
                                    │
                           Forge KVS (brief:<issueKey>)
                                    │
-                    Issue panel (UI Kit)  ·  Rovo agent (markdown)
+          Issue panel (UI Kit)  ·  Rovo agent  ·  MCP tool (markdown)
 ```
 
 Data stays on the Forge platform: no external servers, no egress.
@@ -58,7 +60,8 @@ npm test
 
 - Briefs are built as the app, so they can include anything on the issue. They are shown only in the issue's own
   panel (which Jira displays only to people who can view the issue) and in the @mention comment on that issue.
-- The Rovo action takes an issue key from the user, so it first checks that the person asking can browse that issue.
+- The Rovo / MCP action takes an issue key from the user, so it first checks that the person asking can browse that
+  issue (as the app, by account id; for MCP callers without an account id, as the user).
 - Confluence pages with their own read restrictions are skipped. A page that inherits a restriction from a parent page,
   or sits in a space the issue's viewers can't see, is not detected yet; keep sensitive pages out of issue links.
 - Comment text is untrusted input to the model. The model can only shape the brief's text; it cannot call tools or
@@ -76,3 +79,13 @@ SITE=https://<your-site>.atlassian.net EMAIL=<you> TOKEN=<api token> PROJECT=PAY
 2. Open any issue with some discussion and find the **Handoff brief** panel. Click **Catch me up**.
 3. Reassign the issue to someone else and reload after a few seconds: the brief shows "prepared on reassignment".
 4. In Rovo chat, choose the **Handoff** agent and ask "Catch me up on <ISSUE-KEY>".
+5. MCP, optional: see below.
+
+**MCP (any MCP client, e.g. Claude Code, Cursor, VS Code):**
+1. In admin.atlassian.com go to **Site settings → Connected apps → handoff**, scroll to **Tools**, and click
+   **Enable tools** ("Expose tools to MCP-compatible apps"). Do this for **both** the Jira and the Confluence install
+   (switch with `?product=jira` / `?product=confluence` in the URL); each install has its own switch.
+2. Add the server: `claude mcp add --transport http handoff https://mcp.atlassian.com/forge/44233bac-ac7d-4e6c-8965-a1e5c4b71ab2`
+   (other clients: add an HTTP MCP server with the same URL).
+3. Authenticate (`/mcp` in Claude Code), pick your site, then ask "Use the handoff tool to catch me up on <ISSUE-KEY>".
+   The client sees one read-only tool, `get-handoff-brief`.

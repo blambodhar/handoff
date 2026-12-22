@@ -26,6 +26,21 @@ async function userCanView(accountId, issueKey) {
   }
 }
 
+/**
+ * External MCP clients may not pass an account id, so fall back to asking Jira as the calling user.
+ * Fails closed, like userCanView.
+ */
+async function callerCanView(accountId, issueKey) {
+  if (accountId) return userCanView(accountId, issueKey);
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary`);
+    return res.ok;
+  } catch (e) {
+    console.warn(`User permission check failed for ${issueKey}: ${e.message}`);
+    return false;
+  }
+}
+
 /** Trigger: avi:jira:assigned:issue. Prepare the brief the moment an issue changes hands. */
 export async function onAssign(event) {
   const issueKey = event?.issue?.key;
@@ -56,15 +71,15 @@ panel.define('regenerate', async ({ context }) => {
 
 export const resolver = panel.getDefinitions();
 
-/** Rovo action: get-handoff-brief. */
+/** Action get-handoff-brief: used by the Rovo agent and exposed to MCP clients via rovo:mcp. */
 export async function actionBrief(payload, context) {
   const issueKey = (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9_]+-\d+$/.test(issueKey)) {
     return 'I need a Jira issue key such as PROJ-123 to build a handoff brief.';
   }
   const accountId = context?.principal?.accountId || payload?.context?.accountId;
-  if (!accountId) console.warn(`Rovo action without account id; context keys: ${Object.keys(context || {})}; payload keys: ${Object.keys(payload || {})}`);
-  if (!(await userCanView(accountId, issueKey))) {
+  console.log(`action call: ${issueKey} module=${payload?.context?.moduleKey || '-'} account=${accountId ? 'yes' : 'no'}`);
+  if (!(await callerCanView(accountId, issueKey))) {
     return `I can't find ${issueKey}, or you don't have permission to view it.`;
   }
   let rec = await getBrief(issueKey);

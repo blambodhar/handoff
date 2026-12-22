@@ -32,6 +32,12 @@ modules:
       actions:
         - get-handoff-brief
 
+  rovo:mcp:
+    - key: handoff-mcp
+      name: Handoff
+      tools:
+        - get-handoff-brief
+
   action:
     - key: get-handoff-brief
       name: Get handoff brief
@@ -78,3 +84,11 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/44233bac-ac7d-4e6c-8965-a1e5c4b71ab2
+  rovo:
+    tag: handoff
+    description: Catch-up briefs for Jira issues - decisions, open questions and who to ask, with sources
+    keywords:
+      - handoff
+      - catch-up
+      - jira-brief
+      - reassignment

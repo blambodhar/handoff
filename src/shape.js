@@ -13,6 +13,24 @@ export function cleanIds(v) {
   return v;
 }
 
+// A bare id after a preposition, e.g. "document it in P1" or "see C3".
+const BARE_REF = /\b(in|see|per|from|on|to|into|under|at|by)\s+([CLP]\d+)\b/gi;
+
+function readableRef(id, src) {
+  if (id.startsWith('C')) return src.label.replace(/^Comment by (.+)$/, "$1's comment");
+  if (id.startsWith('L')) return src.label.split(':')[0];
+  return `the "${src.label}" page`;
+}
+
+/** Replaces bare source ids the model left in prose with readable names. Unknown ids are left alone. */
+export function nameIds(v, sources = {}) {
+  if (typeof v === 'string') return v.replace(BARE_REF, (m, word, id) => (sources[id] ? `${word} ${readableRef(id, sources[id])}` : m));
+  if (Array.isArray(v)) return v.map((x) => nameIds(x, sources));
+  if (v && typeof v === 'object')
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'sources' ? x : nameIds(x, sources)]));
+  return v;
+}
+
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[CLP]\d+$/.test(x)) : []);
 const items = (v) => (Array.isArray(v) ? v : []).slice(0, MAX_ITEMS);
